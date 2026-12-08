@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GridScan - Crypto Grid Planner</title>
+<style>
+  :root {
+    --bg: #0b0e14;
+    --panel: #141925;
+    --panel2: #1c2230;
+    --line: #27304330;
+    --border: #2a3344;
+    --text: #e6eaf2;
+    --muted: #8a94a6;
+    --accent: #4f8cff;
+    --green: #27c281;
+    --red: #ff5d6c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -200px, #16203a 0%, var(--bg) 60%);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 32px 20px 80px; }
+  header { text-align: center; margin-bottom: 28px; }
+  .logo {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-size: 26px; font-weight: 700; letter-spacing: -0.5px;
+  }
+  .logo .mark {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent), #8a5cff);
+    display: grid; place-items: center; color: #fff; font-size: 18px;
+  }
+  .tagline { color: var(--muted); margin-top: 10px; font-size: 15px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+    margin-top: 20px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.35);
+  }
+  label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+  .drop {
+    border: 1.5px dashed var(--border);
+    border-radius: 12px;
+    padding: 28px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    background: var(--panel2);
+  }
+  .drop:hover, .drop.drag { border-color: var(--accent); background: #1a2233; }
+  .drop p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+  .drop .big { color: var(--text); font-weight: 600; font-size: 15px; }
+  #preview { max-width: 100%; max-height: 260px; border-radius: 10px; margin-top: 14px; display: none; }
+  .row { margin-top: 18px; }
+  input[type=number] {
+    width: 100%; padding: 13px 14px; font-size: 16px;
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--text); outline: none;
+  }
+  input[type=number]:focus { border-color: var(--accent); }
+  button.go {
+    width: 100%; margin-top: 20px; padding: 15px;
+    font-size: 16px; font-weight: 700; color: #fff;
+    background: linear-gradient(135deg, var(--accent), #6a5cff);
+    border: none; border-radius: 11px; cursor: pointer;
+  }
+  button.go:disabled { opacity: .55; cursor: default; }
+  .err { color: var(--red); margin-top: 14px; font-size: 14px; display: none; }
+  .result { display: none; }
+  .dir {
+    display: inline-block; padding: 6px 16px; border-radius: 999px;
+    font-weight: 800; font-size: 15px; letter-spacing: .5px;
+  }
+  .dir.long { background: rgba(39,194,129,.15); color: var(--green); border: 1px solid rgba(39,194,129,.4); }
+  .dir.short { background: rgba(255,93,108,.15); color: var(--red); border: 1px solid rgba(255,93,108,.4); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
+  .stat { background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .stat .k { font-size: 12.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  .stat .v { font-size: 22px; font-weight: 700; margin-top: 4px; }
+  .stat.full { grid-column: 1 / -1; }
+  .notes { margin-top: 16px; color: var(--muted); font-size: 14px; font-style: italic; }
+  .disc { margin-top: 26px; text-align: center; color: var(--muted); font-size: 12.5px; }
+  details { margin-top: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 4px 18px; }
+  summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
+  details p { color: var(--muted); font-size: 14px; }
+  .spinner { display:none; width:18px;height:18px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:8px;}
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><span class="mark">▦</span> GridScan</div>
+    <div class="tagline">Upload a crypto chart screenshot, get a grid-bot plan at $10 spacing.</div>
+  </header>
+
+  <div class="card">
+    <form id="form">
+      <label>1. Chart screenshot</label>
+      <div class="drop" id="drop">
+        <div class="big">Tap to choose a chart image</div>
+        <p>or drag &amp; drop a screenshot (BTC, ETH, etc.) &middot; PNG/JPG, max 10MB</p>
+        <img id="preview" alt="preview" />
+      </div>
+      <input type="file" id="file" accept="image/*" hidden />
+
+      <div class="row">
+        <label>2. Total capital (USD)</label>
+        <input type="number" id="capital" placeholder="e.g. 1000" min="1" step="any" />
+      </div>
+
+      <button class="go" id="go" type="submit"><span class="spinner" id="spin"></span><span id="gotext">Analyse chart</span></button>
+      <div class="err" id="err"></div>
+    </form>
+  </div>
+
+  <div class="card result" id="result">
+    <div><span class="dir" id="dir"></span></div>
+    <div class="grid2">
+      <div class="stat"><div class="k">Current price</div><div class="v" id="r_cur"></div></div>
+      <div class="stat"><div class="k">Grids (@ $10)</div><div class="v" id="r_grids"></div></div>
+      <div class="stat"><div class="k">Lower bound</div><div class="v" id="r_lower"></div></div>
+      <div class="stat"><div class="k">Upper bound</div><div class="v" id="r_upper"></div></div>
+      <div class="stat"><div class="k">Capital / grid</div><div class="v" id="r_cpg"></div></div>
+      <div class="stat"><div class="k">Qty / grid</div><div class="v" id="r_qpg"></div></div>
+    </div>
+    <div class="notes" id="r_notes"></div>
+  </div>
+
+  <details>
+    <summary>How to use</summary>
+    <p>1. Screenshot a crypto price chart (e.g. BTC on TradingView). 2. Upload it and enter the total capital you want the grid bot to use. 3. GridScan reads the chart with AI, suggests a direction and a price range, then splits your capital into grids spaced every $10. Number of grids = floor((upper - lower) / 10). Qty per grid = (capital / grids) / mid-price. Copy these into your exchange's grid-bot setup.</p>
+  </details>
+
+  <div class="disc">For your own analysis only. Not financial advice.</div>
+</div>
+
+<script>
+  const fileInput = document.getElementById('file');
+  const drop = document.getElementById('drop');
+  const preview = document.getElementById('preview');
+  const form = document.getElementById('form');
+  const err = document.getElementById('err');
+  const go = document.getElementById('go');
+  const spin = document.getElementById('spin');
+  const gotext = document.getElementById('gotext');
+  const result = document.getElementById('result');
+  let chosen = null;
+
+  drop.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) setFile(fileInput.files[0]); });
+  ['dragover','dragenter'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('drag'); }));
+  ['dragleave','drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('drag'); }));
+  drop.addEventListener('drop', ev => { if (ev.dataTransfer.files[0]) setFile(ev.dataTransfer.files[0]); });
+
+  function setFile(f) {
+    chosen = f;
+    const url = URL.createObjectURL(f);
+    preview.src = url;
+    preview.style.display = 'block';
+    drop.querySelector('.big').textContent = f.name;
+  }
+
+  function showErr(m) { err.textContent = m; err.style.display = 'block'; }
+
+  function fmt(n) {
+    if (n === null || n === undefined) return '-';
+    return '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    err.style.display = 'none';
+    result.style.display = 'none';
+    const capital = document.getElementById('capital').value;
+    if (!chosen) return showErr('Please choose a chart image first.');
+    if (!capital || Number(capital) <= 0) return showErr('Please enter your total capital.');
+
+    const fd = new FormData();
+    fd.append('chart', chosen);
+    fd.append('capital', capital);
+
+    go.disabled = true; spin.style.display = 'inline-block'; gotext.textContent = 'Reading chart...';
+    try {
+      const resp = await fetch('/analyze', { method: 'POST', body: fd });
+      const data = await resp.json();
+      if (!resp.ok) { showErr(data.error || 'Something went wrong.'); return; }
+
+      document.getElementById('dir').textContent = data.direction.toUpperCase();
+      document.getElementById('dir').className = 'dir ' + data.direction;
+      document.getElementById('r_cur').textContent = fmt(data.current_price);
+      document.getElementById('r_grids').textContent = data.num_grids;
+      document.getElementById('r_lower').textContent = fmt(data.lower_bound);
+      document.getElementById('r_upper').textContent = fmt(data.upper_bound);
+      document.getElementById('r_cpg').textContent = fmt(data.capital_per_grid);
+      document.getElementById('r_qpg').textContent = Number(data.qty_per_grid).toLocaleString('en-US', { maximumFractionDigits: 6 });
+      let note = data.notes || '';
+      if (data.confidence !== null && data.confidence !== undefined) note += (note ? '  ' : '') + '(confidence ' + Math.round(data.confidence * 100) + '%)';
+      document.getElementById('r_notes').textContent = note;
+      result.style.display = 'block';
+      result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (e2) {
+      showErr('Network error. Please try again.');
+    } finally {
+      go.disabled = false; spin.style.display = 'none'; gotext.textContent = 'Analyse chart';
+    }
+  });
+</script>
+</body>
+</html>
