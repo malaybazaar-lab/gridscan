@@ -24,9 +24,11 @@ function buildPrompt(): string {
     "3. current_price: the last / most recent price visible on the chart (a number).",
     "4. confidence: a number from 0 to 1 on how readable the chart is.",
     "5. notes: one short sentence explaining the read (max ~140 chars).",
+    "6. timeframe: the candle timeframe of the chart (for example from a title like \"BTC/USDT 1H\" or the",
+    "   time axis). Use a short string such as \"1m\", \"5m\", \"15m\", \"1h\", \"4h\", \"1d\", or \"unknown\" if you cannot tell.",
     "",
     "Reply with STRICT JSON only, no markdown, no backticks, exactly this shape:",
-    '{"direction":"long","lower_bound":0,"upper_bound":0,"current_price":0,"confidence":0,"notes":""}',
+    '{"direction":"long","lower_bound":0,"upper_bound":0,"current_price":0,"confidence":0,"notes":"","timeframe":""}',
     "All price fields must be plain numbers (no currency symbols, no commas).",
     'If you cannot read a price chart from the image, reply exactly: {"error":"unreadable"}',
   ].join("\n");
@@ -55,6 +57,38 @@ async function callGemini(apiKey: string, model: string, base64: string, mimeTyp
   });
   const text = await resp.text();
   return { ok: resp.ok, status: resp.status, text };
+}
+
+// Map the detected chart timeframe to a canonical label and a validity-window guide.
+// Done in code, not by the model.
+const VALIDITY: Record<string, string> = {
+  "1m": "re-check in ~15 to 30 minutes",
+  "5m": "re-check in ~15 to 30 minutes",
+  "15m": "treat this as a guide for the next 1 to 2 hours",
+  "30m": "treat this as a guide for the next 1 to 2 hours",
+  "1h": "treat this as a guide for the next 4 to 8 hours",
+  "4h": "treat this as a guide for the next 1 to 2 days",
+  "1d": "treat this as a guide for the next 1 to 3 days",
+};
+const UNKNOWN_VALIDITY = "treat this as a short-term guide and re-scan if price moves out of the range";
+
+function normalizeTimeframe(raw: unknown): string {
+  if (typeof raw !== "string") return "unknown";
+  let s = raw.trim().toLowerCase().replace(/\s+/g, "");
+  if (!s) return "unknown";
+  // Word variants.
+  s = s
+    .replace(/(minutes?|mins?)$/, "m")
+    .replace(/(hours?|hrs?)$/, "h")
+    .replace(/(days?)$/, "d");
+  if (s === "d" || s === "daily") return "1d";
+  if (s === "h" || s === "hourly") return "1h";
+  // Minute counts that equal whole hours.
+  if (s === "60m") return "1h";
+  if (s === "240m") return "4h";
+  if (s === "1440m" || s === "24h") return "1d";
+  if (/^\d+[mhd]$/.test(s) && VALIDITY[s]) return s;
+  return "unknown";
 }
 
 function extractJson(raw: string | null | undefined): any {
@@ -148,6 +182,8 @@ export default async (req: Request): Promise<Response> => {
       );
     }
 
+    const timeframe = normalizeTimeframe(parsed.timeframe);
+
     let direction = String(parsed.direction || "").toLowerCase();
     if (direction !== "long" && direction !== "short") direction = "long";
 
@@ -197,6 +233,8 @@ export default async (req: Request): Promise<Response> => {
       qty_per_grid: round(qtyPerGrid, 6),
       confidence: isFinite(Number(parsed.confidence)) ? Number(parsed.confidence) : null,
       notes: typeof parsed.notes === "string" ? parsed.notes.slice(0, 200) : "",
+      timeframe,
+      validity: VALIDITY[timeframe] || UNKNOWN_VALIDITY,
     });
   } catch (e) {
     return json({ error: "Something went wrong analysing the chart. Please try again." }, 500);

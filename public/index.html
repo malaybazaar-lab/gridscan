@@ -92,6 +92,12 @@
   .logo { justify-content: center; flex-wrap: wrap; line-height: 1.2; }
   .disc { margin-top: 26px; text-align: center; color: var(--muted); font-size: 15px; }
   .credit { margin-top: 8px; text-align: center; color: var(--muted); font-size: 15px; font-weight: 600; }
+  .validity {
+    margin-top: 18px; padding: 14px 16px; border-radius: 12px;
+    background: rgba(79,140,255,.10); border: 1px solid rgba(79,140,255,.40);
+    color: var(--text); font-size: 18px; font-weight: 600; line-height: 1.45;
+  }
+  .disc.full { margin-top: 18px; font-size: 16px; line-height: 1.5; color: #b8c1d1; }
   details { margin-top: 24px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 4px 18px; }
   summary { cursor: pointer; padding: 14px 0; font-weight: 600; }
   details p { color: var(--muted); font-size: 14px; }
@@ -137,6 +143,8 @@
       <div class="stat"><div class="k">Qty / grid</div><div class="v" id="r_qpg"></div></div>
     </div>
     <div class="notes" id="r_notes"></div>
+    <div class="validity" id="r_validity"></div>
+    <div class="disc full">This is an automated read of a chart image for your own analysis only. It is not financial advice, not a guarantee, and not a signal to act on. Crypto trading carries real risk of loss. You are responsible for your own trades.</div>
   </div>
 
   <details>
@@ -144,7 +152,7 @@
     <p>1. Screenshot a crypto price chart (e.g. BTC on TradingView). 2. Upload it and enter the total capital you want the grid bot to use. 3. GridScan reads the chart with AI, suggests a direction and a price range, then splits your capital into grids spaced every $10. Number of grids = floor((upper - lower) / 10). Qty per grid = (capital / grids) / mid-price. Copy these into your exchange's grid-bot setup.</p>
   </details>
 
-  <div class="disc">For your own analysis only. Not financial advice.</div>
+  <div class="disc full">This is an automated read of a chart image for your own analysis only. It is not financial advice, not a guarantee, and not a signal to act on. Crypto trading carries real risk of loss. You are responsible for your own trades.</div>
   <div class="credit">Created by Mr Nor. 2026.</div>
 </div>
 
@@ -210,6 +218,19 @@
       let note = data.notes || '';
       if (data.confidence !== null && data.confidence !== undefined) note += (note ? '  ' : '') + '(confidence ' + Math.round(data.confidence * 100) + '%)';
       document.getElementById('r_notes').textContent = note;
+
+      const validity = typeof data.validity === 'string' && data.validity
+        ? data.validity
+        : 'treat this as a short-term guide and re-scan if price moves out of the range';
+      const tf = typeof data.timeframe === 'string' ? data.timeframe.trim().toLowerCase() : '';
+      let vline;
+      if (tf && tf !== 'unknown') {
+        const tfLabel = tf.replace(/h$/, 'H').replace(/d$/, 'D');
+        vline = 'Based on a ' + tfLabel + ' chart, ' + validity + '.';
+      } else {
+        vline = validity.charAt(0).toUpperCase() + validity.slice(1) + '.';
+      }
+      document.getElementById('r_validity').textContent = vline;
       result.style.display = 'block';
       result.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e2) {
